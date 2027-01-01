@@ -35,6 +35,18 @@ Legal values are 0 and 1. For calculation=scf or relax, mem_saver must be 0; set
         this->add_item(item);
     }
     {
+        Input_Item item("nscf_kbatch");
+        item.annotation = "Maximum local k-point working window for LCAO NSCF; 0 retains the ordinary path.";
+        item.category = "System variables";
+        item.type = "Integer";
+        item.description = R"(A positive value sets the maximum number of local wavefunction k blocks held in memory for the CPU, non-Gamma, fixed-density LCAO NSCF path. Zero retains the ordinary solver; a window covering all local k blocks also uses the ordinary path.
+The solver retains global occupations and eigenvalues, and may write and reread anonymous rank-local scratch files on the output filesystem. The requested DMK output can require additional scratch space. Other solver or full-state consumer paths keep their ordinary behavior.)";
+        item.default_value = "0";
+        read_sync_int(input.nscf_kbatch);
+        this->add_item(item);
+    }
+
+    {
         Input_Item item("cal_stress");
         item.annotation = "calculate the stress or not";
         item.category = "System variables";

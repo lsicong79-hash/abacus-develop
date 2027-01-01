@@ -94,3 +94,27 @@ The rest of the files arranged in sections, each section with a header such as b
 ```
 
 The shape of text contents of element `<data>` is (Number of k-points, Number of bands)
+
+## Reducing memory for fixed-density LCAO NSCF
+
+Long paths can require many resident wavefunction and density-matrix blocks.
+For CPU, non-Gamma, fixed-density LCAO NSCF on one k-point pool, a positive
+`nscf_kbatch` opts in to a bounded wavefunction window. For example:
+
+```
+nscf_kbatch 2
+```
+
+The global eigenvalues, Fermi level and occupations are calculated for the
+complete k list. The default value 0 retains the ordinary solver; a window
+covering all local k points and unsupported full-state consumer or solver
+paths also retain their original behavior. In particular this option does
+not replace the hybrid NSCF workflow.
+
+The bounded path writes and rereads anonymous rank-local scratch files on
+the existing output filesystem. Retaining DMK output may require additional
+scratch space. Smaller windows trade resident wavefunction/density-matrix
+storage for disk traffic; choose an output filesystem with sufficient free
+space. Projected-band weights are held only by their participating ranks
+and reduced in bounded spans, preserving the existing orbital-major XML.
+The distributed weights and global spectra still depend on the full k list.

@@ -1,6 +1,8 @@
 #ifndef CAL_LDOS_H
 #define CAL_LDOS_H
 
+namespace nscf_window { template<class T> struct State; }
+
 #include "source_estate/elecstate_lcao.h"
 #include "source_pw/module_pwdft/elecstate_pw.h"
 
@@ -40,7 +42,30 @@ class Cal_ldos
 		const std::string& global_out_dir,
 		const bool two_fermi,
 		const int out_ldos_precision,
-		std::ofstream& ofs_running);
+		std::ofstream& ofs_running, nscf_window::State<T>* window);
+
+    static inline void cal_ldos_lcao(
+        const elecstate::Efermi &eferm, // mohan add 2025-11-02
+        const Charge &chr, // mohan add add 2025-11-02
+        const module_dm::Setup_DM<T> &dmat, // mohan add 2025-11-02
+		const K_Vectors &kv, // k points, mohan add 2025-11-02
+        const ModuleBase::matrix &ekb, // mohan add 2025-11-02
+        const ModuleBase::matrix &wg, // mohan add 2025-11-02
+		const psi::Psi<T>& psi,
+		const Parallel_Grid& pgrid,
+		const Parallel_Orbitals& pv,
+		const Grid_Driver& grid_driver,
+		const UnitCell& ucell,
+		const std::vector<double>& stm_bias,
+		const int nspin,
+		const int istep,
+		const std::string& global_out_dir,
+		const bool two_fermi,
+		const int out_ldos_precision,
+		std::ofstream& ofs_running)
+    {
+        cal_ldos_lcao(eferm, chr, dmat, kv, ekb, wg, psi, pgrid, pv, grid_driver, ucell, stm_bias, nspin, istep, global_out_dir, two_fermi, out_ldos_precision, ofs_running, static_cast<nscf_window::State<T>*>(nullptr));
+    }
 
 }; // namespace Cal_ldos
 

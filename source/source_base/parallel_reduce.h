@@ -50,6 +50,11 @@ struct MPI_Type<long long>
 {
     static const MPI_Datatype value;
 };
+template <>
+struct MPI_Type<unsigned long long>
+{
+    static const MPI_Datatype value;
+};
 #endif
 
 /// reduce in all process

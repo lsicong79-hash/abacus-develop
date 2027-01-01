@@ -1,3 +1,4 @@
+#include "source_lcao/nscf_window.h"
 #include "write_wfc_nao.h"
 
 #include "source_io/module_parameter/parameter.h"
@@ -279,7 +280,7 @@ void write_wfc_nao(const int out_type,
         const Parallel_Orbitals& pv,
         const int nspin,
         std::ofstream& ofs_running,
-        const int istep)
+        const int istep, nscf_window::State<T>* window)
 {
     if (!out_type)
     {
@@ -309,9 +310,9 @@ void write_wfc_nao(const int out_type,
     std::vector<T> ctot(myid == 0 ? nbands * nlocal : 0);
     ModuleBase::Memory::record("ModuleIO::write_wfc_nao::glb", sizeof(T) * nlocal * nbands);
 
-    for (int ik = 0; ik < psi.get_nk(); ik++)
+    for (int ik = 0; ik < nscf_window::total(&psi,window); ik++)
     {
-        psi.fix_k(ik);
+        nscf_window::select(&psi,window,ik);
 #ifdef __MPI
         pv_glb.set(nlocal, nbands, blk_glb, pv.para_2d().ictxt());
         Cpxgemr2d(nlocal,
@@ -409,7 +410,7 @@ template void write_wfc_nao<double>(const int out_type,
         const Parallel_Orbitals& pv,
         const int nspin,
         std::ofstream& ofs_running,
-        const int istep);
+        const int istep, nscf_window::State<double>*);
 
 template void write_wfc_nao<std::complex<double>>(const int out_type,
         const int out_app_flag,
@@ -422,6 +423,6 @@ template void write_wfc_nao<std::complex<double>>(const int out_type,
         const Parallel_Orbitals& pv,
         const int nspin,
         std::ofstream& ofs_running,
-        const int istep);
+        const int istep, nscf_window::State<std::complex<double>>*);
 
 } // namespace ModuleIO

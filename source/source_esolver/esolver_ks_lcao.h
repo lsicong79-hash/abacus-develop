@@ -1,6 +1,8 @@
 #ifndef ESOLVER_KS_LCAO_H
 #define ESOLVER_KS_LCAO_H
 
+namespace nscf_window { template<class T> struct State; }
+
 #include "esolver_ks.h"
 #include "source_basis/module_nao/two_center_bundle.h" // nao basis
 #include "source_cell/record_adj.h"                    // adjacent atoms
@@ -99,6 +101,7 @@ class ESolver_KS_LCAO : public ESolver_KS
 
     //! Electronic wave functions (moved from base class)
     psi::Psi<TK> *psi = nullptr;
+    std::unique_ptr<nscf_window::State<TK>> nscf_window_;
 
     //! Store information about adjacent atoms for the distributed matrix layout.
     Record_adj RA;

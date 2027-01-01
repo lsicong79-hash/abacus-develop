@@ -1,3 +1,4 @@
+#include "source_lcao/nscf_window.h"
 #include "esolver_ks_lcao.h"
 
 #include "source_base/basis_flattened_indexing.h"
@@ -79,8 +80,7 @@ ESolver_KS_LCAO<TK, TR>::ESolver_KS_LCAO()
 template <typename TK, typename TR>
 ESolver_KS_LCAO<TK, TR>::~ESolver_KS_LCAO()
 {
-    // Release the electronic wave functions owned by this solver.
-    Setup_Psi<TK>::deallocate_psi(this->psi);
+    Setup_Psi<TK>::deallocate_psi(this->psi); // The window member closes its own scratch files.
 }
 
 template <typename TK, typename TR>
@@ -138,7 +138,7 @@ void ESolver_KS_LCAO<TK, TR>::before_all_runners(BaseCell &basecell, const Input
         return;
     }
 
-    LCAO_domain::set_psi_occ_dm_chg<TK>(this->kv, this->psi, this->pv, this->pelec, this->dmat, this->chr, inp);
+    LCAO_domain::set_psi_occ_dm_chg<TK>(this->kv, this->psi, this->pv, this->pelec, this->dmat, this->chr, inp, this->nscf_window_);
 
     LCAO_domain::set_pot<TK>(
         ucell, this->kv, this->sf, *this->pw_rho, *this->pw_rhod, this->pelec, this->orb_, this->pv, this->locpp,
@@ -371,7 +371,7 @@ void ESolver_KS_LCAO<TK, TR>::after_all_runners(BaseCell &basecell)
     ModuleIO::ctrl_runner_lcao<TK, TR>(
         ucell, *this->inp_, this->istep_, this->kv, this->pelec, this->dmat, this->pv, this->Pgrid, this->gd, this->psi,
         this->chr, hamilt_lcao, this->two_center_bundle_, this->orb_, this->pw_rho, this->pw_rhod, this->sf,
-        this->locpp.vloc, this->exx_nao, this->exx_info_, this->solvent, GlobalV::ofs_running);
+        this->locpp.vloc, this->exx_nao, this->exx_info_, this->solvent, GlobalV::ofs_running, this->nscf_window_.get());
 
 #ifdef __EXX
     if (this->exx_nao.exd) this->exx_nao.exd->exx_ptr->finish_cuda_pool();
@@ -524,7 +524,7 @@ void ESolver_KS_LCAO<TK, TR>::hamilt2rho_single(
         hamilt::HamiltHSMatrix<TK> hs(static_cast<hamilt::Hamilt<TK> *>(this->p_hamilt));
         hsolver_lcao_obj.solve(
             hs, this->psi[0], this->pelec, *this->dmat.dm, this->chr, this->inp_->nspin, ucell.omega,
-            skip_charge, &LCAO_domain::dm2rho);
+            skip_charge, &LCAO_domain::dm2rho, this->nscf_window_.get());
     }
     else
     {
@@ -692,7 +692,7 @@ void ESolver_KS_LCAO<TK, TR>::after_scf(UnitCell &ucell, const int istep, const 
         ucell, *this->inp_, this->kv, this->pelec, this->dmat.dm, this->pv, this->gd, this->psi, hamilt_lcao,
         *this->dftu_, this->two_center_bundle_, this->orb_, this->pw_wfc, this->pw_rho, this->pw_big, this->sf,
         this->pw_rhod, this->locpp.vloc, this->solvent, this->rdmft_solver, this->deepks, this->exx_nao,
-        this->exx_info_, conv_esolver, this->scf_nmax_flag, is_final_step, istep, GlobalV::ofs_running);
+        this->exx_info_, conv_esolver, this->scf_nmax_flag, is_final_step, istep, GlobalV::ofs_running, this->nscf_window_.get());
 
     //! 3) Clean up the adjacency records in RA when forces and stress are not needed
     if (!this->inp_->cal_force && !this->inp_->cal_stress)

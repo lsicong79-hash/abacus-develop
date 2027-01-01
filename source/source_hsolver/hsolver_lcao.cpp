@@ -1,3 +1,5 @@
+#include "source_io/module_parameter/parameter.h"
+#include "source_lcao/nscf_window.h"
 #include "hsolver_lcao.h"
 
 #include "diag_sk_cut.h"
@@ -16,6 +18,7 @@
 #include "source_base/module_device/device.h"
 #include "source_estate/elecstate_tools.h"
 #include "source_base/memory_recorder.h"
+#include "source_base/parallel_reduce.h"
 #include "source_base/timer.h"
 #include "source_estate/module_dm/dm_from_psi.h"
 #include "source_estate/module_dm/density_matrix.h"
@@ -39,11 +42,46 @@ void HSolverLCAO<TK>::solve(HSMatrix<TK>& hs,
                           const int nspin,
                           const double omega,
                           const bool skip_charge,
-                          DmToRho dm2rho)
+                          DmToRho dm2rho, nscf_window::State<TK>* window_state)
 {
     ModuleBase::TITLE("HSolverLCAO", "solve");
     ModuleBase::timer::start("HSolverLCAO", "solve");
 
+    if (window_state)
+    {
+        nscf_window::State<TK>& window = *window_state;
+        for(int ik=0;ik<window.total;++ik)
+        {
+            ModuleBase::MatrixBlock<TK> hk, sk;
+            hs.hs_at_k(ik,hk,sk);
+            window.begin(ik);
+            this->hamiltSolvePsiK(hk,sk,psi,&pes->ekb(ik,0),ik,nullptr);
+            window.save(ik);
+        }
+        // The original global occupation and band/smearing energy routines run once.
+        elecstate::calculate_weights(pes->ekb,pes->wg,pes->klist,pes->eferm,pes->f_en,
+                                     pes->nelec_spin,this->nbands,pes->skip_weights);
+        elecstate::calEBand(pes->ekb,pes->wg,pes->f_en);
+        nscf_window::fold(this->ParaV,pes->wg,psi,dm,nspin,window.output_dmk,window);
+        const unsigned long long bytes[3] = {window.actual_bytes(window.waves),
+                                             window.actual_bytes(window.matrices),
+                                             window.dmr_accumulator_bytes};
+        unsigned long long total_bytes[3] = {bytes[0], bytes[1], bytes[2]};
+        unsigned long long max_bytes[3] = {bytes[0], bytes[1], bytes[2]};
+        Parallel_Reduce::reduce_all(total_bytes, 3);
+        for (unsigned long long& rank_bytes : max_bytes)
+        {
+            Parallel_Reduce::reduce_max(rank_bytes);
+        }
+        if(this->world_rank==0)
+            GlobalV::ofs_running << "NSCF k window: diagonalizations " << window.total
+                << ", peak local DMK slots " << window.peak_dmk_slots
+                << ", wavefunction scratch bytes total/max-rank " << total_bytes[0] << "/" << max_bytes[0]
+                << ", DMK scratch bytes total/max-rank " << total_bytes[1] << "/" << max_bytes[1]
+                << ", DMR accumulator bytes total/max-rank " << total_bytes[2] << "/" << max_bytes[2] << std::endl;
+        ModuleBase::timer::end("HSolverLCAO", "solve");
+        return;
+    }
     if (this->method != "pexsi")
     {
         bool dm_ready = false;

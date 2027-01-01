@@ -1,5 +1,7 @@
 #ifndef WRITE_WFC_NAO_H
 #define WRITE_WFC_NAO_H
+namespace nscf_window { template<class T> struct State; }
+
 #include "source_base/matrix.h"
 #include "source_basis/module_ao/parallel_orbitals.h"
 #include "source_psi/psi.h"
@@ -37,7 +39,24 @@ void write_wfc_nao(const int out_type,
             const Parallel_Orbitals& pv,
             const int nspin,
             std::ofstream& ofs_running,
-            const int istep=-1) ;
+            const int istep, nscf_window::State<T>* window);
+
+template <typename T>
+inline void write_wfc_nao(const int out_type,
+            const int out_app_flag,
+            const psi::Psi<T>& psi,
+            const ModuleBase::matrix& ekb,
+            const ModuleBase::matrix& wg,
+            const std::vector<ModuleBase::Vector3<double>>& kvec_c,
+            const std::vector<int> &ik2iktot,
+            const int nkstot,
+            const Parallel_Orbitals& pv,
+            const int nspin,
+            std::ofstream& ofs_running,
+            const int istep=-1)
+{
+    write_wfc_nao(out_type, out_app_flag, psi, ekb, wg, kvec_c, ik2iktot, nkstot, pv, nspin, ofs_running, istep, static_cast<nscf_window::State<T>*>(nullptr));
+}
 
 /**
  * @brief write real-valued Gamma-only wavefunction coefficients to a file.

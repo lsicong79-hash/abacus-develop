@@ -1,5 +1,7 @@
+#include "source_lcao/nscf_window.h"
 #include "ctrl_runner_lcao.h" // use ctrl_runner_lcao() 
 
+#include "source_base/global_variable.h"
 #include "source_base/fs_compat.h" // use ModuleBase::ensure_directory
 #include "source_estate/elecstate_lcao.h" // use elecstate::ElecState
 #include "source_lcao/hamilt_lcao.h" // use hamilt::HamiltLCAO<TK, TR>
@@ -37,7 +39,7 @@ void ctrl_runner_lcao(UnitCell& ucell,      // unitcell
 		Exx_NAO<TK> &exx_nao,
         const Exx_Info& exx_info,
         surchem &solvent,             // solvent model
-        std::ofstream& ofs_running)
+        std::ofstream& ofs_running, nscf_window::State<TK>* window)
 {
     ModuleBase::TITLE("ModuleIO", "ctrl_runner_lcao");
     ModuleBase::timer::start("ModuleIO", "ctrl_runner_lcao");
@@ -45,7 +47,7 @@ void ctrl_runner_lcao(UnitCell& ucell,      // unitcell
     // 1) write projected band structure
     if (inp.out_proj_band)
     {
-        ModuleIO::write_proj_band_lcao(psi, pv, pelec, kv, ucell, p_hamilt, istep, inp.out_app_flag);
+        ModuleIO::write_proj_band_lcao(psi, pv, pelec, kv, ucell, p_hamilt, istep, inp.out_app_flag, window);
     }
 
 	// 2) out ldos
@@ -57,7 +59,7 @@ void ctrl_runner_lcao(UnitCell& ucell,      // unitcell
         ModuleIO::Cal_ldos<TK>::cal_ldos_lcao(pelec->eferm, chr, dmat, kv,
           pelec->ekb, pelec->wg, psi[0], pgrid, pv, gd, ucell,
           inp.stm_bias, inp.nspin, istep, global_dos_dir,
-          PARAM.globalv.two_fermi, inp.out_ldos[1], ofs_running);
+          PARAM.globalv.two_fermi, inp.out_ldos[1], ofs_running, window);
     }
 
     if (inp.out_mat_xc2[0])
@@ -102,6 +104,7 @@ void ctrl_runner_lcao(UnitCell& ucell,      // unitcell
         );
     }
 
+    nscf_window::report_io(window, GlobalV::MY_RANK, ofs_running);
     ModuleBase::timer::end("ModuleIO", "ctrl_runner_lcao");
 }
 
@@ -130,7 +133,7 @@ template void ctrl_runner_lcao<double, double>(UnitCell& ucell,      // unitcell
         Exx_NAO<double> &exx_nao,
         const Exx_Info& exx_info,
         surchem &solvent,             // solvent model
-        std::ofstream& ofs_running);
+        std::ofstream& ofs_running, nscf_window::State<double>*);
 
 // TK: complex<double>  TR: double 
 template void ctrl_runner_lcao<std::complex<double>, double>(UnitCell& ucell,      // unitcell
@@ -154,7 +157,7 @@ template void ctrl_runner_lcao<std::complex<double>, double>(UnitCell& ucell,   
         Exx_NAO<std::complex<double>> &exx_nao,
         const Exx_Info& exx_info,
         surchem &solvent,             // solvent model
-        std::ofstream& ofs_running);
+        std::ofstream& ofs_running, nscf_window::State<std::complex<double>>*);
 
 // TK: complex<double>  TR: complex<double>
 template void ctrl_runner_lcao<std::complex<double>, std::complex<double>>(UnitCell& ucell,      // unitcell
@@ -178,6 +181,6 @@ template void ctrl_runner_lcao<std::complex<double>, std::complex<double>>(UnitC
         Exx_NAO<std::complex<double>> &exx_nao,
         const Exx_Info& exx_info,
         surchem &solvent,             // solvent model
-        std::ofstream& ofs_running);
+        std::ofstream& ofs_running, nscf_window::State<std::complex<double>>*);
 
 } // end namespace

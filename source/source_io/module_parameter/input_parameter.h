@@ -59,13 +59,13 @@ struct Input_para
 
     std::string input_file = "INPUT";          ///< input file name
     std::string stru_file = "STRU";            ///< file contains atomic positions --
-    std::vector<int> cell_replica = {1, 1, 1}; ///< replicate the input STRU along its lattice vectors
-                                               ///< xiaohui modify 2015-02-01
+    std::vector<int> cell_replica = {1, 1, 1}; ///< replicate input STRU along lattice vectors (xiaohui 2015-02-01)
     std::string kpoint_file = "KPT";           ///< file contains k-points -- xiaohui modify 2015-02-01
     std::string pseudo_dir = "";               ///< directory of pseudopotential
     std::string orbital_dir = "";              ///< directory of orbital file
     std::string read_file_dir = "auto";        ///< directory of files for reading
     std::string wannier_card = "none";              ///< input card for wannier functions.
+    int nscf_kbatch = 0; ///< Maximum resident k blocks for fixed-density LCAO NSCF (0: ordinary path).
     int mem_saver = 0;                              ///< 1: save psi when nscf calculation.
     int diago_proc = 0;                             ///< the number of procs used to diag. mohan add 2012-01-13
     int nbspline = -1;                              ///< the order of B-spline basis(>=0) if it is -1 (default)

@@ -19,7 +19,7 @@ std::vector<ModuleBase::matrix> ModuleIO::cal_pdos(
 		const double& dos_edelta_ev,
 		const double& bcoeff,
 		const int nlocal,
-		const int nspin)
+		const int nspin, nscf_window::State<double>* window)
 {
     ModuleBase::TITLE("ModuleIO", "cal_pdos_gamma");
 

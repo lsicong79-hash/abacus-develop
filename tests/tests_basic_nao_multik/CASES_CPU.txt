@@ -52,6 +52,7 @@ scf_out_hsr4_spin4
 #npz_scf_out_dm  # DISABLED: requires ENABLE_CNPY=ON
 nscf_out_dos
 nscf_out_band_pband
+nscf_out_band_pband_window
 nscf_out_pot1
 nscf_out_mul
 nscf_out_hsr_tr_rr

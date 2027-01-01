@@ -1,0 +1,3 @@
+Fixed-density Si2 NSCF, two resident k points along the original six-point Line path.
+References, basis and frozen charge from ../nscf_out_band_pband/chg.cube are unchanged.
+See verify_nscf_window.py for the optional paired native comparison.

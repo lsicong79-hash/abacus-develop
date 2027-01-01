@@ -1,6 +1,8 @@
 #ifndef CTRL_SCF_LCAO_H
 #define CTRL_SCF_LCAO_H
 
+namespace nscf_window { template<class T> struct State; }
+
 #include "source_basis/module_nao/two_center_bundle.h" // use TwoCenterBundle
 #include "source_basis/module_pw/pw_basis_k.h"         // use ModulePW::PW_Basis_K and ModulePW::PW_Basis
 #include "source_cell/klist.h"                         // use K_Vectors
@@ -50,6 +52,39 @@ void ctrl_scf_lcao(UnitCell& ucell,
                    const bool scf_nmax_flag,
                    const bool last_ion_step,
                    const int istep,
-                   std::ofstream& ofs_running);
+                   std::ofstream& ofs_running, nscf_window::State<TK>* window);
+
+template <typename TK, typename TR>
+inline void ctrl_scf_lcao(UnitCell& ucell,
+                   const Input_para& inp,
+                   K_Vectors& kv,
+                   elecstate::ElecState* pelec,
+                   module_dm::DensityMatrix<TK, double>* dm, // mohan add 2025-11-04
+                   Parallel_Orbitals& pv,
+                   Grid_Driver& gd,
+                   psi::Psi<TK>* psi,
+                   hamilt::HamiltLCAO<TK, TR>* p_hamilt,
+                   Plus_U_Base& dftu, // mohan add 2025-11-07
+                   TwoCenterBundle& two_center_bundle,
+                   LCAO_Orbitals& orb,
+                   const ModulePW::PW_Basis_K* pw_wfc,   // for berryphase
+                   const ModulePW::PW_Basis* pw_rho,     // for berryphase
+                   const ModulePW::PW_Basis_Big* pw_big, // for Wannier90
+                   Structure_Factor& sf,           // for Wannier90
+                   const ModulePW::PW_Basis* pw_rhod,    // dense charge grid (for dH veff pots)
+                   const ModuleBase::matrix& vloc,       // local pseudopotential (for dH veff pots)
+                   surchem& solvent,                     // solvent model (for dH veff pots)
+                   rdmft::RDMFT<TK, TR>& rdmft_solver,   // for RDMFT
+                   Setup_DeePKS<TK>& deepks,
+                   Exx_NAO<TK>& exx_nao,
+                   const Exx_Info& exx_info,
+                   const bool conv_esolver,
+                   const bool scf_nmax_flag,
+                   const bool last_ion_step,
+                   const int istep,
+                   std::ofstream& ofs_running)
+{
+    ctrl_scf_lcao(ucell, inp, kv, pelec, dm, pv, gd, psi, p_hamilt, dftu, two_center_bundle, orb, pw_wfc, pw_rho, pw_big, sf, pw_rhod, vloc, solvent, rdmft_solver, deepks, exx_nao, exx_info, conv_esolver, scf_nmax_flag, last_ion_step, istep, ofs_running, static_cast<nscf_window::State<TK>*>(nullptr));
+}
 } // namespace ModuleIO
 #endif

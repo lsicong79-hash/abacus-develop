@@ -91,7 +91,14 @@ inline std::size_t dmk_index(const int row, const int col, const int nrows)
     extern void cal_dmr_full(
         const DensityMatrix<TK, TR_in> &dm,
         hamilt::HContainer<TR_out>* dmR_out,
-        const int ik_in);
+        const int ik_in, const bool clear);
+
+    template <typename TK, typename TR_in, typename TR_out>
+    inline void cal_dmr_full(const DensityMatrix<TK, TR_in>& dm,
+                             hamilt::HContainer<TR_out>* dmR_out, const int ik_in)
+    {
+        cal_dmr_full(dm, dmR_out, ik_in, true);
+    }
 
     /**
      * @brief shared inner loop of cal_dmr / cal_dmr_td: for each spin channel,
@@ -134,22 +141,20 @@ inline std::size_t dmk_index(const int row, const int col, const int nrows)
     /// @brief extract the block geometry for atom pair (iat1, iat2) from the parallel orbitals layout
     DmrBlock get_dmr_block(const Parallel_Orbitals* pv, const int iat1, const int iat2);
 
-    /**
-     * @brief precompute k-phase factors e^{-ikR} and collect DMR block pointers for one atom pair
-     * @param atom_pair the atom pair whose R-vectors and matrices are used
-     * @param kvec_d direct coordinates of k-points
-     * @param nk number of k-points
-     * @param phase_hybrid additional hybrid-gauge phase per R (empty map = no extra phase)
-     * @param kphase_vec output: kphase_vec[ik][iR]
-     * @param dmr_mats output: dmr_mats[iR] points to the DMR block for R-vector iR
-     */
+    /// Build k-phase range and collect real-space block pointers.
     template <typename TK, typename TR>
     extern void build_kphase(hamilt::AtomPair<TR>& atom_pair,
                              const std::vector<ModuleBase::Vector3<double>>& kvec_d,
                              const int nk,
+                             const int k_begin,
                              const std::map<ModuleBase::Vector3<int>, std::complex<double>>& phase_hybrid,
                              std::vector<std::vector<TK>>& kphase_vec,
                              std::vector<TR*>& dmr_mats);
+
+    /// Apply the original SOC Pauli conversion to an already accumulated complex block.
+    template <typename TR>
+    void store_soc_pauli(const std::complex<double>* spinor, int nrows, int ncols,
+                         int col_stride, TR* pauli);
 
     /// @brief transpose a col-major DMK sub-block into row-major order
     template <typename TK>
@@ -158,12 +163,7 @@ inline std::size_t dmk_index(const int row, const int col, const int nrows)
                                     const DmrBlock& block,
                                     TK* dmk_row);
 
-    /**
-     * @brief nspin=1/2: accumulate Re(kphase * DMK) into DMR blocks
-     *
-     * Formula: DMR_ij(R) += Re[ e^{-ik·R} * DMK_ij(k) ]
-     * If ik_in >= 0, only that k-point contributes; if ik_in < 0, sum over all k-points.
-     */
+    /// Accumulate the real k-phase-weighted density matrix.
     template <typename TK, typename TR>
     extern void add_dmr_real(const DensityMatrix<TK, TR>& dm,
                              const DmrBlock& block,
@@ -173,20 +173,7 @@ inline std::size_t dmk_index(const int row, const int col, const int nrows)
                              const int ik_in,
                              std::vector<TR*>& dmr_mats);
 
-    /**
-     * @brief nspin==4 (SOC): accumulate k-phase * DMK into a per-R complex buffer,
-     * then transform 2x2 spin blocks from (upup, updown, downup, downdown) to
-     * (rho_0, rho_x, rho_y, rho_z) via xyz_to_updown.
-     *
-     * Formula:
-     *   S_ij(R) = sum_k e^{-ik·R} * DMK_ij(k)
-     *   rho_0 = rho_upup + rho_downdown
-     *   rho_x = rho_updown + rho_downup
-     *   rho_y = Re[i (rho_updown - rho_downup)]
-     *   rho_z = rho_upup - rho_downdown
-     * Each orbital corresponds to a 2x2 spin block, so rows/cols step by 2.
-     * If ik_in >= 0, only that k-point contributes; if ik_in < 0, sum over all k-points.
-     */
+    /// Accumulate complex spinor blocks before the Pauli conversion.
     template <typename TK, typename TR>
     extern void add_dmr_soc(const DensityMatrix<TK, TR>& dm,
                             const DmrBlock& block,
@@ -226,6 +213,11 @@ class DensityMatrix
             const std::vector<ModuleBase::Vector3<double>>& kvec_d,
             const int nk,
             const int nspin = 0);
+    DensityMatrix(const Parallel_Orbitals* pv,
+            const int spin_mult,
+            const std::vector<ModuleBase::Vector3<double>>& kvec_d,
+            const int nk, const int nspin, bool allocate_values);
+
 
     /**
      * @brief Constructor of class DensityMatrix for gamma-only calculation, where kvector is not required
@@ -408,6 +400,10 @@ class DensityMatrix
      * if ik_in >= 0, calculate only one k-point
      */
     void cal_dmr_full(hamilt::HContainer<std::complex<double>>* dmR_out, const int ik_in) const;
+    /// Continue a full-complex DMR sum without resetting previous k contributions.
+    void accumulate_dmr_full(hamilt::HContainer<std::complex<double>>* dmR_out, int ik_in) const;
+    /// Convert a completed spinor DMR to the native Pauli layout.
+    void finish_soc_dmr(const hamilt::HContainer<std::complex<double>>& spinor);
 
     /**
      * @brief (Only nspin=2) switch DMR to total density matrix or magnetization density matrix
@@ -511,7 +507,7 @@ class DensityMatrix
     friend void module_dm::cal_dmr_full<TK, TR>(
         const DensityMatrix<TK, TR>& dm,
         hamilt::HContainer<std::complex<double>>* dmR_out,
-        const int ik_in);
+        const int ik_in, const bool clear);
     friend void module_dm::accumulate_dmr<TK, TR>(
         const DensityMatrix<TK, TR>& dm,
         std::vector<hamilt::HContainer<TR>*>& dmR_out,

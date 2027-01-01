@@ -73,11 +73,22 @@ DmrBlock get_dmr_block(
     return block;
 }
 
+/**
+ * @brief precompute k-phase factors e^{-ikR} and collect DMR block pointers for one atom pair
+ * @param atom_pair the atom pair whose R-vectors and matrices are used
+ * @param kvec_d direct coordinates of k-points
+ * @param nk number of k-points
+ * @param k_begin first global k-point of the requested range
+ * @param phase_hybrid additional hybrid-gauge phase per R (empty map = no extra phase)
+ * @param kphase_vec output: kphase_vec[ik - k_begin][iR]
+ * @param dmr_mats output: dmr_mats[iR] points to the DMR block for R-vector iR
+ */
 template <typename TK, typename TR>
 void build_kphase(
     hamilt::AtomPair<TR>& atom_pair,
     const std::vector<ModuleBase::Vector3<double>>& kvec_d,
     const int nk,
+    const int k_begin,
     const std::map<ModuleBase::Vector3<int>, std::complex<double>>& phase_hybrid,
     std::vector<std::vector<TK>>& kphase_vec,
     std::vector<TR*>& dmr_mats)
@@ -100,7 +111,7 @@ void build_kphase(
         for (int ik = 0; ik < nk; ++ik)
         {
             const ModuleBase::Vector3<double> dR(R_index[0], R_index[1], R_index[2]);
-            const double arg = (kvec_d[ik] * dR) * ModuleBase::TWO_PI;
+            const double arg = (kvec_d[k_begin + ik] * dR) * ModuleBase::TWO_PI;
             double sinp;
             double cosp;
             ModuleBase::libm::sincos(arg, &sinp, &cosp);
@@ -130,6 +141,12 @@ void transpose_dmk_block(
     }
 }
 
+/**
+ * @brief nspin=1/2: accumulate Re(kphase * DMK) into DMR blocks
+ *
+ * Formula: DMR_ij(R) += Re[ e^{-ik·R} * DMK_ij(k) ]
+ * If ik_in >= 0, only that k-point contributes; if ik_in < 0, sum over all k-points.
+ */
 template <typename TK, typename TR>
 void add_dmr_real(
     const DensityMatrix<TK, TR>& dm,
@@ -149,7 +166,7 @@ void add_dmr_real(
         transpose_dmk_block(dmk_col, ld_hk, block, dmk_row.data());
         for (int iR = 0; iR < R_size; ++iR)
         {
-            exp_mul_dmk(kphase_vec[ik_in][iR], dmk_row, dmr_mats[iR]);
+            exp_mul_dmk(kphase_vec[0][iR], dmk_row, dmr_mats[iR]);
         }
     }
     else
@@ -167,6 +184,44 @@ void add_dmr_real(
     }
 }
 
+template <typename TR>
+void store_soc_pauli(const std::complex<double>* spinor, int nrows, int ncols,
+                     int col_stride, TR* pauli)
+{
+    const int spin_stride[4] = {0, 1, col_stride, col_stride + 1};
+    std::complex<double> spin_block[4]{};
+    for (int irow = 0; irow < nrows; irow += 2)
+    {
+        for (int icol = 0; icol < ncols; icol += 2)
+        {
+            spin_block[0] = spinor[icol + spin_stride[0]];
+            spin_block[1] = spinor[icol + spin_stride[1]];
+            spin_block[2] = spinor[icol + spin_stride[2]];
+            spin_block[3] = spinor[icol + spin_stride[3]];
+            xyz_to_updown(spin_block, icol, spin_stride, pauli);
+        }
+        spinor += ncols * 2;
+        pauli += ncols * 2;
+    }
+}
+
+template void store_soc_pauli<double>(const std::complex<double>*, int, int, int, double*);
+template void store_soc_pauli<std::complex<double>>(const std::complex<double>*, int, int, int, std::complex<double>*);
+
+/**
+ * @brief nspin==4 (SOC): accumulate k-phase * DMK into a per-R complex buffer,
+ * then transform 2x2 spin blocks from (upup, updown, downup, downdown) to
+ * (rho_0, rho_x, rho_y, rho_z) via xyz_to_updown.
+ *
+ * Formula:
+ *   S_ij(R) = sum_k e^{-ik·R} * DMK_ij(k)
+ *   rho_0 = rho_upup + rho_downdown
+ *   rho_x = rho_updown + rho_downup
+ *   rho_y = Re[i (rho_updown - rho_downup)]
+ *   rho_z = rho_upup - rho_downdown
+ * Each orbital corresponds to a 2x2 spin block, so rows/cols step by 2.
+ * If ik_in >= 0, only that k-point contributes; if ik_in < 0, sum over all k-points.
+ */
 template <typename TK, typename TR>
 void add_dmr_soc(
     const DensityMatrix<TK, TR>& dm,
@@ -192,7 +247,7 @@ void add_dmr_soc(
         for (int iR = 0; iR < R_size; ++iR)
         {
             BlasConnector::axpy(mat_size,
-                                kphase_vec[ik_in][iR],
+                                kphase_vec[0][iR],
                                 dmk_row.data(),
                                 1,
                                 &soc_dmr_R[iR * mat_size],
@@ -218,36 +273,10 @@ void add_dmr_soc(
         }
     }
 
-    // spin-block column offsets for the 2x2 (upup, updown, downup, downdown) components
-    int spin_stride[4]{};
-    constexpr int npol = 2;
-    for (int is = 0; is < npol; ++is)
-    {
-        for (int is2 = 0; is2 < npol; ++is2)
-        {
-            spin_stride[is * npol + is2] = col_stride * is + is2;
-        }
-    }
-
-    // transform each 2x2 spin block to Pauli components and write back
-    TK spin_block[4]{};
     for (int iR = 0; iR < R_size; ++iR)
     {
-        const TK* soc_mat = &soc_dmr_R[iR * mat_size];
-        TR* dmr_mat = dmr_mats[iR];
-        for (int irow = 0; irow < block.nrows; irow += 2)
-        {
-            for (int icol = 0; icol < block.ncols; icol += 2)
-            {
-                spin_block[0] = soc_mat[icol + spin_stride[0]];
-                spin_block[1] = soc_mat[icol + spin_stride[1]];
-                spin_block[2] = soc_mat[icol + spin_stride[2]];
-                spin_block[3] = soc_mat[icol + spin_stride[3]];
-                xyz_to_updown(spin_block, icol, spin_stride, dmr_mat);
-            }
-            soc_mat += block.ncols * 2;
-            dmr_mat += block.ncols * 2;
-        }
+        store_soc_pauli(&soc_dmr_R[iR * mat_size], block.nrows, block.ncols,
+                        col_stride, dmr_mats[iR]);
     }
 }
 
@@ -256,6 +285,7 @@ template void build_kphase<std::complex<double>, double>(
     hamilt::AtomPair<double>&,
     const std::vector<ModuleBase::Vector3<double>>&,
     const int,
+    const int,
     const std::map<ModuleBase::Vector3<int>, std::complex<double>>&,
     std::vector<std::vector<std::complex<double>>>&,
     std::vector<double*>&);
@@ -263,6 +293,7 @@ template void build_kphase<std::complex<double>, double>(
 template void build_kphase<std::complex<double>, std::complex<double>>(
     hamilt::AtomPair<std::complex<double>>&,
     const std::vector<ModuleBase::Vector3<double>>&,
+    const int,
     const int,
     const std::map<ModuleBase::Vector3<int>, std::complex<double>>&,
     std::vector<std::vector<std::complex<double>>>&,

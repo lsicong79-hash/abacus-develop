@@ -32,3 +32,8 @@ if(ENABLE_MPI)
                                                                          gpu)
   endif()
 endif()
+
+addtest(
+  TARGET MODULE_LCAO_nscf_window
+  LIBS parameter base device psi
+  SOURCES test_nscf_window.cpp)

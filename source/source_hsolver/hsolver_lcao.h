@@ -1,6 +1,8 @@
 #ifndef HSOLVERLCAO_H
 #define HSOLVERLCAO_H
 
+namespace nscf_window { template<class T> struct State; }
+
 #include "source_estate/elecstate.h"
 #include "source_hsolver/hs_matrix.h"
 #include "source_basis/module_ao/parallel_orbitals.h"
@@ -45,7 +47,20 @@ class HSolverLCAO
                const int nspin,
                const double omega, // current cell volume (ucell.omega)
                const bool skip_charge,
-               DmToRho dm2rho);
+               DmToRho dm2rho, nscf_window::State<TK>* window);
+
+    inline void solve(HSMatrix<TK>& hs,
+               psi::Psi<TK>& psi,
+               elecstate::ElecState* pes,
+               module_dm::DensityMatrix<TK, double>& dm,
+               Charge& chr,
+               const int nspin,
+               const double omega, // current cell volume (ucell.omega)
+               const bool skip_charge,
+               DmToRho dm2rho)
+    {
+        solve(hs, psi, pes, dm, chr, nspin, omega, skip_charge, dm2rho, static_cast<nscf_window::State<TK>*>(nullptr));
+    }
 
   private:
     void hamiltSolvePsiK(ModuleBase::MatrixBlock<TK>& hk,

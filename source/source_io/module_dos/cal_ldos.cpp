@@ -1,3 +1,4 @@
+#include "source_lcao/nscf_window.h"
 #include "cal_ldos.h"
 
 #include "cal_dos.h"
@@ -31,7 +32,7 @@ void Cal_ldos<T>::cal_ldos_lcao(
 		const std::string& global_out_dir,
 		const bool two_fermi,
 		const int out_ldos_precision,
-		std::ofstream& ofs_running)
+		std::ofstream& ofs_running, nscf_window::State<T>* window)
 {
     for (int ie = 0; ie < stm_bias[2]; ie++)
     {
@@ -56,14 +57,11 @@ void Cal_ldos<T>::cal_ldos_lcao(
             }
         }
 
-        // Spinors use one k block and require all four Pauli components in real space.
-        const int nspin_dm = nspin == 2 ? 2 : 1;
+        const int nspin_dm = nspin == 2 ? 2 : 1; // Spinors use one k block and four Pauli components.
         const int nk = kv.get_nks() / nspin_dm;
-        module_dm::DensityMatrix<T, double> dm_ldos(&pv, nspin_dm, kv.kvec_d, nk, nspin);
-
-        module_dm::dm_from_psi(&pv, weight, psi, dm_ldos);
-        dm_ldos.init_dmr(&grid_driver, &ucell);
-        dm_ldos.cal_dmr(-1);
+        const bool allocate_dmk = window == nullptr;
+        module_dm::DensityMatrix<T, double> dm_ldos(&pv, nspin_dm, kv.kvec_d, nk, nspin, allocate_dmk);
+        nscf_window::fold_ldos(&pv, weight, psi, dm_ldos, nspin, &grid_driver, &ucell, window);
 
         // allocate ldos space
         std::vector<double> ldos_space(nspin * chr.nrxx);

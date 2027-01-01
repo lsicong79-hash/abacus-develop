@@ -1,6 +1,8 @@
 #ifndef CTRL_RUNNER_LCAO_H 
 #define CTRL_RUNNER_LCAO_H 
 
+namespace nscf_window { template<class T> struct State; }
+
 #include "source_cell/unitcell.h" // use UnitCell
 #include "source_cell/klist.h" // use K_Vectors
 #include "source_estate/elecstate.h" // use elecstate::ElecStateLCAO<TK> 
@@ -37,7 +39,34 @@ void ctrl_runner_lcao(UnitCell& ucell,      // unitcell
 		Exx_NAO<TK> &exx_nao,
 		const Exx_Info& exx_info,
 		surchem &solvent,             // solvent model
-		std::ofstream& ofs_running);
+		std::ofstream& ofs_running, nscf_window::State<TK>* window);
+
+template <typename TK, typename TR>
+inline void ctrl_runner_lcao(UnitCell& ucell,      // unitcell
+        const Input_para &inp,              // input
+        const int istep,                    // ionic step index, zero-based
+		K_Vectors &kv,                      // k-point
+		elecstate::ElecState* pelec,// electronic info
+        const module_dm::Setup_DM<TK> &dmat, // mohan add 2025-11-02
+		Parallel_Orbitals &pv,              // orbital info
+        Parallel_Grid &pgrid,               // grid info
+		Grid_Driver &gd,                    // search for adjacent atoms
+		psi::Psi<TK>* psi,                  // wave function
+        Charge &chr,                  // charge density
+		hamilt::HamiltLCAO<TK, TR>* p_hamilt, // hamiltonian
+		TwoCenterBundle &two_center_bundle,   // use two-center integration
+		LCAO_Orbitals &orb,                 // LCAO orbitals
+		ModulePW::PW_Basis* pw_rho,   // charge density
+		ModulePW::PW_Basis* pw_rhod,  // dense charge density
+		Structure_Factor &sf,         // structure factor
+		ModuleBase::matrix &vloc,     // local pseudopotential
+		Exx_NAO<TK> &exx_nao,
+		const Exx_Info& exx_info,
+		surchem &solvent,             // solvent model
+		std::ofstream& ofs_running)
+{
+    ctrl_runner_lcao(ucell, inp, istep, kv, pelec, dmat, pv, pgrid, gd, psi, chr, p_hamilt, two_center_bundle, orb, pw_rho, pw_rhod, sf, vloc, exx_nao, exx_info, solvent, ofs_running, static_cast<nscf_window::State<TK>*>(nullptr));
+}
 
 }
 

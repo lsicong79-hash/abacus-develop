@@ -42,6 +42,12 @@ DensityMatrix<TK, TR>::DensityMatrix(const Parallel_Orbitals* paraV_in,
                                      const std::vector<ModuleBase::Vector3<double>>& kvec_d,
                                      const int nk,
                                      const int nspin)
+    : DensityMatrix(paraV_in, spin_mult, kvec_d, nk, nspin, true) {}
+template <typename TK, typename TR>
+DensityMatrix<TK, TR>::DensityMatrix(const Parallel_Orbitals* paraV_in,
+                                     const int spin_mult,
+                                     const std::vector<ModuleBase::Vector3<double>>& kvec_d,
+                                     const int nk, const int nspin, bool allocate_values)
     : pv(paraV_in), spin_mult(spin_mult), nspin(nspin > 0 ? nspin : spin_mult),
       _kvec_d(kvec_d), _nk((nk > 0 && nk <= _kvec_d.size()) ? nk : _kvec_d.size())
 {
@@ -51,11 +57,11 @@ DensityMatrix<TK, TR>::DensityMatrix(const Parallel_Orbitals* paraV_in,
     // Keep the local element count in size_t: nrloc*ncloc is about 2.55e9
     // for NLOCAL = 377884 on 56 ranks, which is above INT_MAX (issue #8342).
     const std::size_t local_size = dmk_element_count(this->pv);
-    for (int ik = 0; ik < nks; ik++)
+    if (allocate_values)
     {
-        this->dmk[ik].resize(local_size);
+        for (int ik = 0; ik < nks; ik++) this->dmk[ik].resize(local_size);
+        ModuleBase::Memory::record("DensityMatrix::DMK", this->dmk.size() * local_size * sizeof(TK));
     }
-    ModuleBase::Memory::record("DensityMatrix::DMK", this->dmk.size() * local_size * sizeof(TK));
 }
 
 template <typename TK, typename TR>

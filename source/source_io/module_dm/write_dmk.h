@@ -1,6 +1,8 @@
 #ifndef WRITE_DMK_H
 #define WRITE_DMK_H
 
+namespace nscf_window { template<class T> struct State; }
+
 #include "source_base/parallel_blkcyc.h"
 #include "source_cell/unitcell.h"
 #include "source_cell/klist.h"
@@ -105,7 +107,23 @@ void write_dmk(const std::vector<std::vector<T>>& dmk,
                const std::string& dmk_dir,
                const int istep,
                const int out_app_flag,
-               std::ofstream& ofs_running);
+               std::ofstream& ofs_running, nscf_window::State<T>* window);
+
+template <typename T>
+inline void write_dmk(const std::vector<std::vector<T>>& dmk,
+               const K_Vectors &kv,
+               const int precision,
+               const std::vector<double>& efs,
+               const UnitCell* ucell,
+               const Parallel_Blkcyclic& pv,
+               const bool column_major,
+               const std::string& dmk_dir,
+               const int istep,
+               const int out_app_flag,
+               std::ofstream& ofs_running)
+{
+    write_dmk(dmk, kv, precision, efs, ucell, pv, column_major, dmk_dir, istep, out_app_flag, ofs_running, static_cast<nscf_window::State<T>*>(nullptr));
+}
 
 } // namespace ModuleIO
 

@@ -1,6 +1,8 @@
 #ifndef CAL_PDOS_GAMMA_H
 #define CAL_PDOS_GAMMA_H
 
+namespace nscf_window { template<class T> struct State; }
+
 #include "source_base/matrix.h"
 #include "source_cell/klist.h"  // use K_Vectors
 #include "source_psi/psi.h"     // use psi::Psi<T>
@@ -24,7 +26,25 @@ namespace ModuleIO
             const double& dos_edelta_ev,
             const double& bcoeff,
             const int nlocal,
-            const int nspin);
+            const int nspin, nscf_window::State<double>* window);
+
+    inline std::vector<ModuleBase::matrix> cal_pdos(
+            const psi::Psi<double>* psi,
+            hamilt::Hamilt<double>* p_ham,
+            const Parallel_Orbitals& pv,
+            const K_Vectors& kv,
+            const int nspin0,
+            const int nbands,
+            const ModuleBase::matrix& ekb,
+            const double& emax,
+            const double& emin,
+            const double& dos_edelta_ev,
+            const double& bcoeff,
+            const int nlocal,
+            const int nspin)
+    {
+        return cal_pdos(psi, p_ham, pv, kv, nspin0, nbands, ekb, emax, emin, dos_edelta_ev, bcoeff, nlocal, nspin, static_cast<nscf_window::State<double>*>(nullptr));
+    }
 
 }
 

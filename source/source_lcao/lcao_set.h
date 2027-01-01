@@ -1,6 +1,10 @@
 #ifndef LCAO_SET_H
 #define LCAO_SET_H
 
+#include <memory>
+
+namespace nscf_window { template<class T> struct State; }
+
 #include "source_cell/unitcell.h"
 #include "source_cell/klist.h"
 #include "source_psi/psi.h"
@@ -33,7 +37,7 @@ void set_psi_occ_dm_chg(
         elecstate::ElecState* pelec, // eigen values and weights
         module_dm::Setup_DM<TK> &dmat, // density matrix 
         Charge &chr, // charge density 
-        const Input_para& inp); // input parameters
+        const Input_para& inp, std::unique_ptr<nscf_window::State<TK>>& window); // input parameters
 
 /**
  * @brief set up potentials, including local pseudopotentials,

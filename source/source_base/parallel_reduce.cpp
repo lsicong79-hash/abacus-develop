@@ -11,6 +11,7 @@ const MPI_Datatype Parallel_Reduce::MPI_Type<float>::value = MPI_FLOAT;
 const MPI_Datatype Parallel_Reduce::MPI_Type<std::complex<double>>::value = MPI_DOUBLE_COMPLEX;
 const MPI_Datatype Parallel_Reduce::MPI_Type<std::complex<float>>::value = MPI_C_FLOAT_COMPLEX;
 const MPI_Datatype Parallel_Reduce::MPI_Type<long long>::value = MPI_LONG_LONG;
+const MPI_Datatype Parallel_Reduce::MPI_Type<unsigned long long>::value = MPI_UNSIGNED_LONG_LONG;
 #endif
 
 template <typename T>
@@ -105,6 +106,7 @@ template void Parallel_Reduce::reduce_all<float>(float*, const int);
 template void Parallel_Reduce::reduce_all<std::complex<double>>(std::complex<double>*, const int);
 template void Parallel_Reduce::reduce_all<std::complex<float>>(std::complex<float>*, const int);
 template void Parallel_Reduce::reduce_all<long long>(long long*, const int);
+template void Parallel_Reduce::reduce_all<unsigned long long>(unsigned long long*, const int);
 
 template void Parallel_Reduce::reduce_pool<float>(float&);
 template void Parallel_Reduce::reduce_pool<double>(double&);
@@ -122,6 +124,7 @@ template void Parallel_Reduce::reduce_min<double>(double&);
 template void Parallel_Reduce::reduce_max<int>(int&);
 template void Parallel_Reduce::reduce_max<float>(float&);
 template void Parallel_Reduce::reduce_max<double>(double&);
+template void Parallel_Reduce::reduce_max<unsigned long long>(unsigned long long&);
 
 template void Parallel_Reduce::reduce_min_pool<double>(const int&, double&);
 template void Parallel_Reduce::reduce_max_pool<double>(const int&, double&);

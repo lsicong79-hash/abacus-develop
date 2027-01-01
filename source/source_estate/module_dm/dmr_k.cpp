@@ -47,7 +47,9 @@ void accumulate_dmr(
             // precompute k-phase factors and collect DMR block pointers
             std::vector<std::vector<TK>> kphase_vec;
             std::vector<TR_out*> dmr_mats;
-            build_kphase(atom_pair, dm._kvec_d, dm._nk, phase_hybrid, kphase_vec, dmr_mats);
+            const int phase_count = ik_in < 0 ? dm._nk : 1;
+            const int phase_begin = ik_in < 0 ? 0 : ik_in;
+            build_kphase(atom_pair, dm._kvec_d, phase_count, phase_begin, phase_hybrid, kphase_vec, dmr_mats);
 
             if (dm.nspin == 1 || dm.nspin == 2)
             {

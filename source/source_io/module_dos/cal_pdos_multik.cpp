@@ -1,3 +1,4 @@
+#include "source_lcao/nscf_window.h"
 #include "cal_pdos_multik.h"
 #include "source_base/parallel_reduce.h"
 #include "source_base/module_external/blas_connector.h"
@@ -18,7 +19,7 @@ std::vector<ModuleBase::matrix> ModuleIO::cal_pdos(
 		const double& dos_edelta_ev,
 		const double& bcoeff,
 		const int nlocal,
-		const int nspin)
+		const int nspin, nscf_window::State<std::complex<double>>* window)
 {
     ModuleBase::TITLE("ModuleIO", "cal_pdos_multik");
 
@@ -80,7 +81,7 @@ std::vector<ModuleBase::matrix> ModuleIO::cal_pdos(
                         ->getSk();
                 }
 
-                psi->fix_k(ik);
+                nscf_window::select(psi,window,ik);
 
                 psi::Psi<std::complex<double>> Dwfc(1,
                         psi->get_nbands(),
@@ -89,7 +90,7 @@ std::vector<ModuleBase::matrix> ModuleIO::cal_pdos(
                         true);
 
                 std::complex<double>* p_dwfc = Dwfc.get_pointer();
-                for (int index = 0; index < Dwfc.size(); ++index)
+                for (std::size_t index = 0; index < Dwfc.size(); ++index)
                 {
                     p_dwfc[index] = conj(psi->get_pointer()[index]);
                 }

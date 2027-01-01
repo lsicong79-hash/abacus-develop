@@ -1,3 +1,4 @@
+#include "source_lcao/nscf_window.h"
 #include "source_io/module_dm/write_dmk.h"
 #include "source_io/module_hs/dense_text_body.h"
 #include "source_io/module_output/spin_tag.h"
@@ -548,20 +549,15 @@ void ModuleIO::write_dmk(const std::vector<std::vector<T>>& dmk,
         const std::string& dmk_dir,
         const int istep,
         const int out_app_flag,
-        std::ofstream& ofs_running)
+        std::ofstream& ofs_running, nscf_window::State<T>* window)
 {
     ModuleBase::TITLE("ModuleIO", "write_dmk");
     ModuleBase::timer::start("ModuleIO", "write_dmk");
 
-    // Modes 0 and 1 reuse a fixed filename (mode 0 overwrites the previous
-    // snapshot, mode 1 appends a new record); only mode 2 embeds the ionic
-    // step in the filename. The file body always records the real ionic step.
+    // Mode 2 names each ionic step. Modes 0/1 reuse a filename; the body records the real step.
     const int istep_file = (out_app_flag == 2) ? istep : -1;
-    // Each multi-step run (MD or relax) appends a new record to the fixed
-    // file, mirroring the open_sparse_file convention; single-point SCF
-    // passes istep = -1 and starts a fresh file. The first written step
-    // (istep == 0) truncates so a fresh run drops records left by a previous
-    // run; only later steps (istep > 0) append.
+    // Mode 1 (MD/relax) appends after the first step, like open_sparse_file.
+    // First-step or single-point SCF snapshots truncate old records.
     const bool append_on_restart = (out_app_flag == 1) && (istep > 0);
 
     int my_rank = 0;
@@ -585,18 +581,22 @@ void ModuleIO::write_dmk(const std::vector<std::vector<T>>& dmk,
     const std::size_t nlocal2 = static_cast<std::size_t>(nlocal)
                               * static_cast<std::size_t>(nlocal);
     std::vector<T> dmk_global(my_rank == 0 ? nlocal2 : 0);
+    std::vector<T> staged;
+    const std::size_t local_size = pv.size();
 
     for (int ispin = 0; ispin < nspin; ispin++)
     {
         for (int ik = 0; ik < nk; ik++)
         {
-            // gather dmk[ik] to the reused global buffer
+            const int global_slot = ik + nk * ispin;
+            const std::vector<T>& part = nscf_window::read_dmk(dmk[global_slot], window, global_slot, staged, local_size);
+            // gather the selected DMK to the reused global buffer
 #ifdef __MPI
             pv_glb.set(nlocal, nlocal, nlocal, pv.ictxt());
             Cpxgemr2d(
             nlocal,
             nlocal,
-            const_cast<T*>(dmk[ik + nk * ispin].data()),
+            const_cast<T*>(part.data()),
             1,
             1,
             const_cast<int*>(pv.desc()),
@@ -606,7 +606,7 @@ void ModuleIO::write_dmk(const std::vector<std::vector<T>>& dmk,
             const_cast<int*>(pv_glb.desc()),
             pv_glb.ictxt());
 #else
-            dmk_global = dmk[ik + nk * ispin];
+            dmk_global = part;
 #endif
 
             if (my_rank == 0)
@@ -705,7 +705,7 @@ template void ModuleIO::write_dmk<double>(const std::vector<std::vector<double>>
         const std::string& dmk_dir,
         const int istep,
         const int out_app_flag,
-        std::ofstream& ofs_running);
+        std::ofstream& ofs_running, nscf_window::State<double>*);
 
 template void ModuleIO::write_dmk<std::complex<double>>(const std::vector<std::vector<std::complex<double>>>& dmk,
         const K_Vectors &kv,
@@ -717,5 +717,5 @@ template void ModuleIO::write_dmk<std::complex<double>>(const std::vector<std::v
         const std::string& dmk_dir,
         const int istep,
         const int out_app_flag,
-        std::ofstream& ofs_running);
+        std::ofstream& ofs_running, nscf_window::State<std::complex<double>>*);
 

@@ -107,7 +107,7 @@ void ModuleIO::ctrl_scf_lcao(UnitCell& ucell,
                              const bool scf_nmax_flag,
                              const bool last_ion_step,
                              const int istep,
-                             std::ofstream& ofs_running)
+                             std::ofstream& ofs_running, nscf_window::State<TK>* window)
 {
     ModuleBase::TITLE("ModuleIO", "ctrl_scf_lcao");
     ModuleBase::timer::start("ModuleIO", "ctrl_scf_lcao");
@@ -199,7 +199,7 @@ void ModuleIO::ctrl_scf_lcao(UnitCell& ucell,
                                  PARAM.globalv.two_fermi,
                                  inp.bndpar,
                                  global_dos_dir,
-                                 ofs_running);
+                                 ofs_running, window);
     }
 
     //------------------------------------------------------------------
@@ -230,7 +230,7 @@ void ModuleIO::ctrl_scf_lcao(UnitCell& ucell,
         const int precision = inp.out_dmk[1];
 
         ModuleIO::write_dmk(dm->get_dmk_vec(), kv, precision, efermis, &(ucell), pv.para_2d(),
-                            true /* DMK is column-major */, global_mat_dir, istep, out_app_flag, ofs_running);
+                            true /* DMK is column-major */, global_mat_dir, istep, out_app_flag, ofs_running, window);
     }
 
     //------------------------------------------------------------------
@@ -285,7 +285,7 @@ void ModuleIO::ctrl_scf_lcao(UnitCell& ucell,
                                 pv,
                                 nspin,
                                 ofs_running,
-                                istep);
+                                istep, window);
     }
 
     //------------------------------------------------------------------
@@ -1069,7 +1069,7 @@ template void ModuleIO::ctrl_scf_lcao<double, double>(
     const bool scf_nmax_flag,
     const bool last_ion_step,
     const int istep,
-    std::ofstream& ofs_running);
+    std::ofstream& ofs_running, nscf_window::State<double>*);
 
 // For multiple k-points
 template void ModuleIO::ctrl_scf_lcao<std::complex<double>, double>(
@@ -1100,7 +1100,7 @@ template void ModuleIO::ctrl_scf_lcao<std::complex<double>, double>(
     const bool scf_nmax_flag,
     const bool last_ion_step,
     const int istep,
-    std::ofstream& ofs_running);
+    std::ofstream& ofs_running, nscf_window::State<std::complex<double>>*);
 
 template void ModuleIO::ctrl_scf_lcao<std::complex<double>, std::complex<double>>(
     UnitCell& ucell,
@@ -1130,4 +1130,4 @@ template void ModuleIO::ctrl_scf_lcao<std::complex<double>, std::complex<double>
     const bool scf_nmax_flag,
     const bool last_ion_step,
     const int istep,
-    std::ofstream& ofs_running);
+    std::ofstream& ofs_running, nscf_window::State<std::complex<double>>*);

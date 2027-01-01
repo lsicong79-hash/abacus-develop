@@ -1,5 +1,7 @@
 #ifndef WRITE_PROJ_BAND_LCAO_H
 #define WRITE_PROJ_BAND_LCAO_H
+namespace nscf_window { template<class T> struct State; }
+
 #include "source_cell/klist.h"
 #include "source_cell/unitcell.h"
 #include "source_estate/elecstate.h"
@@ -22,7 +24,21 @@ namespace ModuleIO
         const UnitCell &ucell, 
         hamilt::Hamilt<TK>* p_ham,
         const int istep,
-        const int out_app_flag);
+        const int out_app_flag, nscf_window::State<TK>* window);
+
+    template <typename TK>
+    inline void write_proj_band_lcao(
+        const psi::Psi<TK>* psi,
+        const Parallel_Orbitals &pv,
+        const elecstate::ElecState* pelec,
+        const K_Vectors& kv,
+        const UnitCell &ucell,
+        hamilt::Hamilt<TK>* p_ham,
+        const int istep,
+        const int out_app_flag)
+    {
+        write_proj_band_lcao(psi, pv, pelec, kv, ucell, p_ham, istep, out_app_flag, static_cast<nscf_window::State<TK>*>(nullptr));
+    }
 }
 
 #endif

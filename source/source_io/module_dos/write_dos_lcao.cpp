@@ -81,7 +81,7 @@ void write_dos_lcao(
         const bool two_fermi,
         const int bndpar,
         const std::string& global_out_dir,
-        std::ofstream &ofs_running)
+        std::ofstream &ofs_running, nscf_window::State<T>* window)
 {
     ModuleBase::TITLE("ModuleIO", "write_dos_lcao");
     
@@ -168,7 +168,7 @@ void write_dos_lcao(
             dos_edelta_ev,
             bcoeff,
             nlocal,
-            nspin);
+            nspin, window);
 
     std::string error;
     if (GlobalV::MY_RANK == 0)
@@ -233,7 +233,7 @@ template void write_dos_lcao(
         const bool two_fermi,
         const int bndpar,
         const std::string& global_out_dir,
-        std::ofstream &ofs_running);
+        std::ofstream &ofs_running, nscf_window::State<double>*);
 
 
 template void write_dos_lcao(
@@ -262,6 +262,6 @@ template void write_dos_lcao(
         const bool two_fermi,
         const int bndpar,
         const std::string& global_out_dir,
-        std::ofstream &ofs_running);
+        std::ofstream &ofs_running, nscf_window::State<std::complex<double>>*);
 
 }

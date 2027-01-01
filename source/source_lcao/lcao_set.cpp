@@ -1,3 +1,5 @@
+#include "source_lcao/nscf_window.h"
+#include "source_hamilt/module_xc/xc_functional.h"
 #include "source_lcao/lcao_set.h"
 #include "source_base/global_function.h"
 #include "source_io/module_dm/write_dmk.h"
@@ -21,22 +23,45 @@ void LCAO_domain::set_psi_occ_dm_chg(
         elecstate::ElecState* pelec, // eigen values and weights
         module_dm::Setup_DM<TK> &dmat, // density matrix 
         Charge &chr, // charge density 
-        const Input_para &inp) // input parameters
+        const Input_para &inp, std::unique_ptr<nscf_window::State<TK>>& window) // input parameters
 {
-    // Estimate the total dense LCAO matrix memory and print it on rank 0
-    // before the first big allocation (Psi).  See issue #8342.  Cross-layer
-    // values are read here and passed explicitly so check_lcao_dense_memory
-    // itself touches no process-global state.
+    // Log the original full dense-matrix estimate before allocation (#8342).
     const bool gamma_only = PARAM.globalv.gamma_only_local;
     const int my_rank = GlobalV::MY_RANK;
-    // ofstream& (not ostream&): ModuleBase::GlobalFunc::DONE takes std::ofstream&,
-    // and ofstream& still binds to check_lcao_dense_memory's std::ostream& parameter.
     std::ofstream& log = GlobalV::ofs_running;
     LCAO_domain::check_lcao_dense_memory<TK>(
         pv, kv, inp, gamma_only, my_rank, log);
 
     //! 1) init electronic wave function psi
-    Setup_Psi<TK>::allocate_psi(psi, kv, pv, inp);
+    // Unadapted full-state consumers keep the ordinary path.
+    const bool wants_window = inp.nscf_kbatch>0 && inp.calculation=="nscf";
+    const bool batchable = wants_window && !gamma_only && psi==nullptr
+        && inp.init_chg=="file" && inp.init_wfc!="file" && inp.device=="cpu"
+        && inp.ks_solver!="pexsi" && PARAM.globalv.kpar_lcao==1
+        && !inp.dft_plus_u && !inp.deepks_scf && !inp.deepks_out_labels && !inp.deepks_pair
+        && !inp.sc_mag_switch && !inp.berry_phase && !inp.towannier90 && !inp.rpa && !inp.rdmft
+        && !inp.out_mul && !inp.out_mat_xc[0] && !inp.out_mat_xc2[0] && !inp.out_eband
+        && !inp.cal_syns[0] && !inp.cal_force && !inp.cal_stress && !inp.mixing_dmr
+        && inp.esolver_type=="ksdft" && XC_Functional::get_func_type()!=4 && XC_Functional::get_func_type()!=5;
+    if (batchable && inp.nscf_kbatch<kv.get_nks())
+    {
+        const int slots=inp.nscf_kbatch;
+#ifdef __MPI
+        const int cols=pv.ncol_bands;
+#else
+        const int cols=inp.nbands;
+#endif
+        psi=new psi::Psi<TK>(slots,cols,pv.para_2d().nrloc(),kv.ngk,true);
+        window.reset(new nscf_window::State<TK>(psi,kv.get_nks(),PARAM.globalv.global_out_dir,inp.out_dmk[0]!=0));
+        log << "NSCF k window: " << slots << " of " << kv.get_nks()
+            << ", local Psi elements " << psi->size() << std::endl;
+    }
+    else
+    {
+        if (wants_window && inp.nscf_kbatch<kv.get_nks())
+            log << "NSCF k window: ordinary path for current solver or full-state consumers" << std::endl;
+        Setup_Psi<TK>::allocate_psi(psi, kv, pv, inp);
+    }
 
     //! 2) read psi from file
     if (inp.init_wfc == "file" && inp.esolver_type != "tddft")
@@ -60,7 +85,11 @@ void LCAO_domain::set_psi_occ_dm_chg(
     }
 
     //! 4) init DMK, but DMR is constructed in before_scf()
-    LCAO_domain::allocate_dm(dmat, &kv, &pv, inp.nspin);
+    if(window != nullptr){
+        const int spin_mult=inp.nspin==2?2:1;
+        dmat.dm=new module_dm::DensityMatrix<TK,double>(&pv,spin_mult,kv.kvec_d,kv.get_nks()/spin_mult,inp.nspin,false);
+    }
+    else LCAO_domain::allocate_dm(dmat, &kv, &pv, inp.nspin);
 
     ModuleBase::GlobalFunc::DONE(log, "CHARGE");
 
@@ -341,7 +370,7 @@ template void LCAO_domain::set_psi_occ_dm_chg<double>(
         elecstate::ElecState* pelec, // eigen values and weights
         module_dm::Setup_DM<double> &dmat, // density matrix 
         Charge &chr, // charge density 
-        const Input_para &inp);
+        const Input_para &inp, std::unique_ptr<nscf_window::State<double>>&);
 
 template void LCAO_domain::set_psi_occ_dm_chg<std::complex<double>>(
         const K_Vectors &kv, // k-points
@@ -350,7 +379,7 @@ template void LCAO_domain::set_psi_occ_dm_chg<std::complex<double>>(
         elecstate::ElecState* pelec, // eigen values and weights
         module_dm::Setup_DM<std::complex<double>> &dmat, // density matrix 
         Charge &chr, // charge density 
-        const Input_para &inp);
+        const Input_para &inp, std::unique_ptr<nscf_window::State<std::complex<double>>>&);
 
 template void LCAO_domain::set_pot<double>(
         UnitCell &ucell,
